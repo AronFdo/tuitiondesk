@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import type { ActionResult } from "@/lib/action-result";
 import { normalizePhone } from "@/lib/phone";
 import { getStaff } from "@/lib/supabase/session";
@@ -84,6 +85,8 @@ export async function updateInstitute(
     return { ok: false, error: t("Those details could not be saved.") };
   }
 
+  // The name and logo show in the frame of every page.
+  refresh();
   return { ok: true, data: undefined };
 }
 
@@ -120,6 +123,8 @@ export async function updateDueDays(input: DueDaysInput): Promise<ActionResult> 
     };
   }
 
+  // The name and logo show in the frame of every page.
+  refresh();
   return { ok: true, data: undefined };
 }
 
@@ -161,5 +166,7 @@ export async function uploadLogo(formData: FormData): Promise<ActionResult> {
     return { ok: false, error: t("That logo could not be saved.") };
   }
 
+  // The name and logo show in the frame of every page.
+  refresh();
   return { ok: true, data: undefined };
 }

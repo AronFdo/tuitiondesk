@@ -36,6 +36,7 @@ export async function markReceiptPrinted(input: { receiptId: string }): Promise<
     console.error("markReceiptPrinted", error.code, error.message);
     return { ok: false, error: t("The print could not be counted. Check your connection and try again.") };
   }
+  refresh();
   return { ok: true, data: undefined };
 }
 

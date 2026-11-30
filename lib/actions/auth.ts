@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
 import {
@@ -78,5 +79,9 @@ export async function signIn(input: SignInInput): Promise<ActionResult> {
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  // Drop every page this browser kept (next.config.ts staleTimes), so the
+  // next person to sign in on a shared computer never sees them. Clearing the
+  // auth cookies already does this; this makes it explicit.
+  revalidatePath("/", "layout");
   redirect("/sign-in");
 }

@@ -61,6 +61,8 @@ export async function openSession(input: {
           : t("Attendance could not be started. Check your connection and try again."),
     };
   }
+  // The attendance list now has an open class.
+  refresh();
   return { ok: true, data: { sessionId: data } };
 }
 

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { DueDayField } from "@/components/form/due-day-field";
 import { TextAreaField, TextField } from "@/components/form/text-field";
@@ -27,7 +26,6 @@ export function InstituteForm({
     timezone: string;
   };
 }) {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -51,7 +49,6 @@ export function InstituteForm({
       return;
     }
     setNotice(t("Class details saved"));
-    router.refresh();
   }
 
   return (
@@ -81,7 +78,6 @@ export function DueDaysForm({
 }: {
   days: { tuitionDueDay: string };
 }) {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -102,7 +98,6 @@ export function DueDaysForm({
       return;
     }
     setNotice(t("Due dates saved"));
-    router.refresh();
   }
 
   return (
@@ -136,7 +131,6 @@ export function DueDaysForm({
 }
 
 export function LogoForm() {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -156,7 +150,6 @@ export function LogoForm() {
     }
     setNotice(t("Logo saved"));
     form.reset();
-    router.refresh();
   }
 
   return (

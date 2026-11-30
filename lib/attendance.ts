@@ -33,6 +33,8 @@ export type SessionMark = {
   studentId: string;
   scannedAt: string;
   source: "scanner" | "camera" | "manual";
+  // When they were scanned out in Leaving mode, if they were.
+  leftAt: string | null;
 };
 
 export type SessionPage = {
@@ -173,12 +175,7 @@ export async function loadSessionPage(sessionId: string): Promise<
       .select("student_id")
       .eq("course_id", session.course_id)
       .is("end_date", null),
-    supabase
-      .from("attendance")
-      .select("student_id, scanned_at, source")
-      .eq("session_id", session.id)
-      .is("voided_at", null)
-      .order("scanned_at", { ascending: false }),
+    sessionMarks(supabase, session.id),
   ]);
   if (courseResult.error || enrolmentsResult.error || marksResult.error || !courseResult.data) {
     return { status: "error", missing: false };
@@ -224,11 +221,7 @@ export async function loadSessionPage(sessionId: string): Promise<
           feesOverdue: Boolean(due && due.date < today),
         };
       }),
-      marks: (marksResult.data ?? []).map((mark) => ({
-        studentId: mark.student_id,
-        scannedAt: mark.scanned_at,
-        source: mark.source,
-      })),
+      marks: marksResult.data ?? [],
     },
   };
 }
@@ -303,4 +296,50 @@ function countBy(values: string[]) {
     counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   return counts;
+}
+
+// The session's marks with leaving times. Before 033_sms.sql adds left_at,
+// the marks still load, all without a leaving time.
+async function sessionMarks(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  sessionId: string,
+): Promise<{ data: SessionMark[]; error: null } | { data: null; error: { code?: string; message: string } }> {
+  const withLeaving = await supabase
+    .from("attendance")
+    .select("student_id, scanned_at, source, left_at")
+    .eq("session_id", sessionId)
+    .is("voided_at", null)
+    .order("scanned_at", { ascending: false });
+  if (!withLeaving.error) {
+    return {
+      data: (withLeaving.data ?? []).map((mark) => ({
+        studentId: mark.student_id,
+        scannedAt: mark.scanned_at,
+        source: mark.source,
+        leftAt: mark.left_at,
+      })),
+      error: null,
+    };
+  }
+  if (withLeaving.error.code !== "42703") {
+    return { data: null, error: withLeaving.error };
+  }
+  const plain = await supabase
+    .from("attendance")
+    .select("student_id, scanned_at, source")
+    .eq("session_id", sessionId)
+    .is("voided_at", null)
+    .order("scanned_at", { ascending: false });
+  if (plain.error) {
+    return { data: null, error: plain.error };
+  }
+  return {
+    data: (plain.data ?? []).map((mark) => ({
+      studentId: mark.student_id,
+      scannedAt: mark.scanned_at,
+      source: mark.source,
+      leftAt: null,
+    })),
+    error: null,
+  };
 }

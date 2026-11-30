@@ -3,6 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import type { ActionResult } from "@/lib/action-result";
 import { parseLkrToMinor } from "@/lib/money";
+import { sendSmsSoon } from "@/lib/sms/send";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/t";
 import {
@@ -106,6 +107,8 @@ export async function recordTuitionPayment(
     };
   }
   dashboardChanged();
+  // A payment confirmation text may have been queued (supabase/sql/033).
+  sendSmsSoon();
   return { ok: true, data: { receiptId: receipt.receipt_id, receiptNo: receipt.receipt_no } };
 }
 

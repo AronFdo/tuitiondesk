@@ -8,7 +8,15 @@ import { useLocalValue } from "@/components/attendance/use-local-value";
 import { useScanner } from "@/components/attendance/use-scanner";
 import { initials, StudentAvatar } from "@/components/students/student-avatar";
 import { ConfirmDialog } from "@/components/ui/form-dialog";
-import { closeSession, recordScan, setAttendance, type ScanOutcome } from "@/lib/actions/attendance";
+import {
+  closeSession,
+  recordLeaving,
+  recordScan,
+  setAttendance,
+  setLeft,
+  type LeaveOutcome,
+  type ScanOutcome,
+} from "@/lib/actions/attendance";
 import type { RosterStudent, SessionMark, SessionPage } from "@/lib/attendance";
 import { formatDate, formatTime } from "@/lib/dates";
 import { addToQueue, queueKey, readQueue, writeQueue, type QueuedScan } from "@/lib/scan-queue";
@@ -18,7 +26,7 @@ import { t } from "@/lib/t";
 type LastScan =
   | { kind: "idle" }
   | {
-      kind: ScanOutcome["status"] | "not_card" | "offline" | "error";
+      kind: ScanOutcome["status"] | LeaveOutcome["status"] | "not_card" | "offline" | "error";
       student: { fullName: string; code: string | null; photoUrl: string | null; feesOverdue: boolean } | null;
       at: string;
       message?: string;
@@ -46,6 +54,11 @@ export function ScanScreen({ page }: { page: SessionPage }) {
   const queue = useMemo(() => (queueText ? readQueue({ getItem: () => queueText }, sessionId) : []), [queueText, sessionId]);
   const [mutedText, setMutedText] = useLocalValue("td-scan-muted");
   const muted = mutedText === "1";
+  // Arriving (the default) or Leaving: at the end of class, staff switch to
+  // Leaving and scan cards as students go home. Remembered per class on this
+  // device, so a reload keeps the mode.
+  const [modeText, setModeText] = useLocalValue(`td-scan-mode:${sessionId}`);
+  const leaving = modeText === "leave";
   const [camera, setCamera] = useState(false);
   const [focused, setFocused] = useState(true);
   const [filter, setFilter] = useState("");
@@ -110,7 +123,7 @@ export function ScanScreen({ page }: { page: SessionPage }) {
             return current;
           }
           const next = new Map(current);
-          next.set(studentId, { studentId, scannedAt, source });
+          next.set(studentId, { studentId, scannedAt, source, leftAt: null });
           return next;
         });
       }
@@ -122,6 +135,33 @@ export function ScanScreen({ page }: { page: SessionPage }) {
         student ?? (outcome.fullName ? { fullName: outcome.fullName, code: outcome.code } : null),
       );
       sound(outcome.status === "marked" ? "ok" : outcome.status === "already" ? "repeat" : "problem");
+    },
+    [roster, show, sound],
+  );
+
+  const applyLeaveOutcome = useCallback(
+    (outcome: LeaveOutcome, leftAt: string, quiet = false) => {
+      const student = outcome.studentId ? roster.get(outcome.studentId) : undefined;
+      if (outcome.status === "left" && outcome.studentId) {
+        const studentId = outcome.studentId;
+        setMarks((current) => {
+          const mark = current.get(studentId);
+          if (!mark || mark.leftAt) {
+            return current;
+          }
+          const next = new Map(current);
+          next.set(studentId, { ...mark, leftAt });
+          return next;
+        });
+      }
+      if (quiet) {
+        return;
+      }
+      show(
+        outcome.status,
+        student ?? (outcome.fullName ? { fullName: outcome.fullName, code: outcome.code } : null),
+      );
+      sound(outcome.status === "left" ? "ok" : outcome.status === "already_left" ? "repeat" : "problem");
     },
     [roster, show, sound],
   );
@@ -145,32 +185,42 @@ export function ScanScreen({ page }: { page: SessionPage }) {
         sound("problem");
         return;
       }
+      const mode = leaving ? ("leave" as const) : undefined;
       const now = Date.now();
-      const seen = recent.current.get(token);
+      const key = `${mode ?? "arrive"}:${token}`;
+      const seen = recent.current.get(key);
       if (seen && now - seen < REPEAT_MS[source]) {
         return;
       }
-      recent.current.set(token, now);
+      recent.current.set(key, now);
       const scannedAt = new Date(now).toISOString();
 
-      let result: Awaited<ReturnType<typeof recordScan>>;
       try {
-        result = await recordScan({ sessionId, scanned: text, source, scannedAt });
+        if (mode === "leave") {
+          const result = await recordLeaving({ sessionId, scanned: text, source, scannedAt });
+          if (!result.ok) {
+            show("error", null, result.error);
+            sound("problem");
+            return;
+          }
+          applyLeaveOutcome(result.data, scannedAt);
+        } else {
+          const result = await recordScan({ sessionId, scanned: text, source, scannedAt });
+          if (!result.ok) {
+            show("error", null, result.error);
+            sound("problem");
+            return;
+          }
+          applyOutcome(result.data, scannedAt, source);
+        }
       } catch {
         // No connection: keep the scan on this device and send it later.
-        saveQueue(addToQueue(readQueue(storage(), sessionId), { token: text, scannedAt, source }));
+        saveQueue(addToQueue(readQueue(storage(), sessionId), { token: text, scannedAt, source, mode }));
         show("offline", null);
         sound("repeat");
-        return;
       }
-      if (!result.ok) {
-        show("error", null, result.error);
-        sound("problem");
-        return;
-      }
-      applyOutcome(result.data, scannedAt, source);
     },
-    [applyOutcome, saveQueue, sessionId, show, sound],
+    [applyLeaveOutcome, applyOutcome, leaving, saveQueue, sessionId, show, sound],
   );
 
   const flush = useCallback(async () => {
@@ -185,9 +235,17 @@ export function ScanScreen({ page }: { page: SessionPage }) {
     let remaining = pending;
     for (const scan of pending) {
       try {
-        const result = await recordScan({ sessionId, scanned: scan.token, source: scan.source, scannedAt: scan.scannedAt });
-        if (result.ok) {
-          applyOutcome(result.data, scan.scannedAt, scan.source, true);
+        const input = { sessionId, scanned: scan.token, source: scan.source, scannedAt: scan.scannedAt };
+        if (scan.mode === "leave") {
+          const result = await recordLeaving(input);
+          if (result.ok) {
+            applyLeaveOutcome(result.data, scan.scannedAt, true);
+          }
+        } else {
+          const result = await recordScan(input);
+          if (result.ok) {
+            applyOutcome(result.data, scan.scannedAt, scan.source, true);
+          }
         }
       } catch {
         break;
@@ -196,7 +254,7 @@ export function ScanScreen({ page }: { page: SessionPage }) {
       saveQueue(remaining);
     }
     flushing.current = false;
-  }, [applyOutcome, saveQueue, sessionId]);
+  }, [applyLeaveOutcome, applyOutcome, saveQueue, sessionId]);
 
   useEffect(() => {
     if (queue.length === 0) {
@@ -223,7 +281,7 @@ export function ScanScreen({ page }: { page: SessionPage }) {
     setMarks((current) => {
       const next = new Map(current);
       if (present) {
-        next.set(student.id, { studentId: student.id, scannedAt: new Date().toISOString(), source: "manual" });
+        next.set(student.id, { studentId: student.id, scannedAt: new Date().toISOString(), source: "manual", leftAt: null });
       } else {
         next.delete(student.id);
       }
@@ -239,6 +297,28 @@ export function ScanScreen({ page }: { page: SessionPage }) {
         } else {
           next.delete(student.id);
         }
+        return next;
+      });
+    }
+  }
+
+  async function markLeft(student: RosterStudent, left: boolean) {
+    setRowError(null);
+    const previous = marks.get(student.id);
+    if (!previous) {
+      return;
+    }
+    setMarks((current) => {
+      const next = new Map(current);
+      next.set(student.id, { ...previous, leftAt: left ? new Date().toISOString() : null });
+      return next;
+    });
+    const result = await setLeft({ sessionId, studentId: student.id, left }).catch(() => null);
+    if (!result?.ok) {
+      setRowError(result?.error ?? t("No connection. That change was not saved. Try again when you are back online."));
+      setMarks((current) => {
+        const next = new Map(current);
+        next.set(student.id, previous);
         return next;
       });
     }
@@ -271,6 +351,7 @@ export function ScanScreen({ page }: { page: SessionPage }) {
   }
 
   const present = page.roster.filter((student) => marks.has(student.id));
+  const leftCount = present.filter((student) => marks.get(student.id)?.leftAt).length;
   const absent = page.roster.filter((student) => !marks.has(student.id));
   const words = filter.trim().toLowerCase();
   const matches = (student: RosterStudent) =>
@@ -286,9 +367,28 @@ export function ScanScreen({ page }: { page: SessionPage }) {
             {" · "}
             <span className="tabular font-medium text-ink">{present.length}</span>
             {` / ${page.roster.length} ${t("here")}`}
+            {leftCount > 0 ? ` · ${leftCount} ${t("gone home")}` : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label={t("Scanning")} className="inline-flex h-11 rounded-lg border border-line bg-surface p-1">
+            <button
+              type="button"
+              aria-pressed={!leaving}
+              className={segmentClassName(!leaving)}
+              onClick={() => setModeText(null)}
+            >
+              {t("Arriving")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={leaving}
+              className={segmentClassName(leaving)}
+              onClick={() => setModeText("leave")}
+            >
+              {t("Leaving")}
+            </button>
+          </div>
           <button type="button" className={toolClassName} onClick={() => setCamera((value) => !value)}>
             {camera ? t("Stop camera") : t("Use camera")}
           </button>
@@ -312,7 +412,7 @@ export function ScanScreen({ page }: { page: SessionPage }) {
       </div>
 
       <div className={`grid gap-4 ${camera ? "md:grid-cols-[minmax(0,1fr)_320px]" : ""}`}>
-        <ScanPanel last={last} focused={focused} />
+        <ScanPanel last={last} focused={focused} leaving={leaving} />
         {/* Always in the page, so each scan's result is read out reliably. */}
         <p role="status" className="sr-only">
           {scanAnnouncement(last)}
@@ -385,16 +485,39 @@ export function ScanScreen({ page }: { page: SessionPage }) {
                         <span className="block break-words text-ink">{student.fullName}</span>
                         <span className="text-sm text-slate">
                           {markRow ? `${formatTime(markRow.scannedAt)} · ${sourceLabel(markRow.source)}` : ""}
+                          {markRow?.leftAt ? ` · ${t("left")} ${formatTime(markRow.leftAt)}` : ""}
                         </span>
                       </span>
-                      <button
-                        type="button"
-                        className="h-11 shrink-0 px-2 text-sm text-slate"
-                        aria-label={`${t("Undo")}, ${student.fullName}`}
-                        onClick={() => void mark(student, false)}
-                      >
-                        {t("Undo")}
-                      </button>
+                      {leaving ? (
+                        markRow?.leftAt ? (
+                          <button
+                            type="button"
+                            className="h-11 shrink-0 px-2 text-sm text-slate"
+                            aria-label={`${t("Undo left")}, ${student.fullName}`}
+                            onClick={() => void markLeft(student, false)}
+                          >
+                            {t("Undo left")}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="h-11 shrink-0 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-forest"
+                            aria-label={`${t("Mark left")}, ${student.fullName}`}
+                            onClick={() => void markLeft(student, true)}
+                          >
+                            {t("Mark left")}
+                          </button>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          className="h-11 shrink-0 px-2 text-sm text-slate"
+                          aria-label={`${t("Undo")}, ${student.fullName}`}
+                          onClick={() => void mark(student, false)}
+                        >
+                          {t("Undo")}
+                        </button>
+                      )}
                     </li>
                   );
                 })}
@@ -427,6 +550,10 @@ export function ScanScreen({ page }: { page: SessionPage }) {
   );
 }
 
+function segmentClassName(active: boolean) {
+  return `inline-flex h-full items-center rounded-md px-3 text-sm font-medium ${active ? "bg-forest text-white" : "text-forest"}`;
+}
+
 const toolClassName =
   "press inline-flex h-11 items-center justify-center rounded-lg border border-line bg-surface px-4 text-sm font-medium text-forest";
 
@@ -442,6 +569,9 @@ const PANEL: Record<Exclude<LastScan["kind"], "idle">, { title: string; tone: "o
   unknown_card: { title: "Card not recognised", tone: "bad" },
   not_card: { title: "Not a TuitionDesk card", tone: "bad" },
   closed: { title: "Attendance is finished for this class", tone: "warn" },
+  left: { title: "Gone home", tone: "ok" },
+  already_left: { title: "Already marked as gone home", tone: "info" },
+  not_here: { title: "Not marked here", tone: "warn" },
   offline: { title: "Saved on this device", tone: "warn" },
   error: { title: "Not saved", tone: "bad" },
 };
@@ -453,15 +583,19 @@ const TONE_CLASS = {
   bad: "border-[var(--status-overdue-fg)] bg-[var(--status-overdue-bg)]",
 };
 
-function ScanPanel({ last, focused }: { last: LastScan; focused: boolean }) {
+function ScanPanel({ last, focused, leaving }: { last: LastScan; focused: boolean; leaving: boolean }) {
   if (last.kind === "idle") {
     return (
-      <div className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-surface p-6 text-center">
-        <p className="text-xl font-semibold text-forest">{t("Ready to scan")}</p>
+      <div
+        className={`flex min-h-56 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center ${leaving ? "border-amber bg-[var(--status-due-bg)]" : "border-line bg-surface"}`}
+      >
+        <p className="text-xl font-semibold text-forest">{leaving ? t("Scanning students out") : t("Ready to scan")}</p>
         <p className="max-w-sm text-slate">
-          {focused
-            ? t("Scan a student card with the QR reader, or turn on the camera.")
-            : t("Click anywhere on this page first. The QR reader types into the window you last clicked.")}
+          {!focused
+            ? t("Click anywhere on this page first. The QR reader types into the window you last clicked.")
+            : leaving
+              ? t("Scan each card as the student goes home.")
+              : t("Scan a student card with the QR reader, or turn on the camera.")}
         </p>
       </div>
     );
@@ -503,7 +637,11 @@ function ScanPanel({ last, focused }: { last: LastScan; focused: boolean }) {
 function scanDetail(last: Exclude<LastScan, { kind: "idle" }>) {
   return last.kind === "marked"
     ? `${t("Marked at")} ${formatTime(last.at)}`
-    : last.kind === "unknown_card"
+    : last.kind === "left"
+      ? `${t("Left at")} ${formatTime(last.at)}`
+      : last.kind === "not_here"
+        ? t("They were not scanned in. Switch to Arriving to mark them here first.")
+        : last.kind === "unknown_card"
       ? t("This card may have been replaced by a new one. Check the student's page.")
       : last.kind === "not_enrolled"
         ? t("Add them to this course first, or check they are in the right room.")

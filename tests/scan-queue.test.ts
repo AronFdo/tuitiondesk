@@ -42,3 +42,23 @@ describe("scan queue", () => {
     expect(writeQueue(null, "s1", [])).toBe(false);
   });
 });
+
+describe("leaving scans", () => {
+  it("keeps an arrival and a leaving for the same card", () => {
+    const arrive = { token: "a", scannedAt: "2026-11-10T08:00:00.000Z", source: "scanner" as const };
+    const leave = { ...arrive, scannedAt: "2026-11-10T11:00:00.000Z", mode: "leave" as const };
+    const queue = addToQueue(addToQueue(addToQueue([], arrive), leave), { ...leave, scannedAt: "2026-11-10T11:05:00.000Z" });
+    expect(queue).toEqual([arrive, leave]);
+  });
+
+  it("reads queued leaving scans back, and drops unknown modes", () => {
+    const stored = JSON.stringify([
+      { token: "a", scannedAt: "x", source: "camera", mode: "leave" },
+      { token: "b", scannedAt: "x", source: "camera", mode: "sideways" },
+    ]);
+    expect(readQueue({ getItem: () => stored }, "s1")).toEqual([
+      { token: "a", scannedAt: "x", source: "camera", mode: "leave" },
+    ]);
+  });
+});
+

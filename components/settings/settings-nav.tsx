@@ -5,6 +5,7 @@ export const settingsSections = [
   { id: "class", label: t("Class details") },
   { id: "days", label: t("Fee due dates") },
   { id: "receipts", label: t("Receipts") },
+  { id: "sms", label: t("Text messages") },
   { id: "logo", label: t("Logo") },
   { id: "teachers", label: t("Staff and logins") },
 ] as const;

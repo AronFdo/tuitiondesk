@@ -27,6 +27,11 @@ export type Database = {
           receipt_paper_mm: number;
           receipt_footer: string | null;
           exam_due_on: string | null;
+          sms_sender_id: string | null;
+          sms_arrival: boolean;
+          sms_leaving: boolean;
+          sms_payment: boolean;
+          sms_fee_reminders: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -41,6 +46,11 @@ export type Database = {
           receipt_paper_mm?: number;
           receipt_footer?: string | null;
           exam_due_on?: string | null;
+          sms_sender_id?: string | null;
+          sms_arrival?: boolean;
+          sms_leaving?: boolean;
+          sms_payment?: boolean;
+          sms_fee_reminders?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -55,6 +65,11 @@ export type Database = {
           receipt_paper_mm?: number;
           receipt_footer?: string | null;
           exam_due_on?: string | null;
+          sms_sender_id?: string | null;
+          sms_arrival?: boolean;
+          sms_leaving?: boolean;
+          sms_payment?: boolean;
+          sms_fee_reminders?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -340,6 +355,37 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      sms_messages: {
+        Row: {
+          id: string;
+          institute_id: string;
+          student_id: string | null;
+          kind: "arrival" | "leaving" | "payment" | "fee_due" | "fee_overdue";
+          dedupe_key: string;
+          recipient: string | null;
+          payload: Json;
+          body: string | null;
+          status: "queued" | "sending" | "sent" | "failed" | "skipped";
+          attempts: number;
+          next_attempt_at: string;
+          provider_uid: string | null;
+          error: string | null;
+          created_at: string;
+          updated_at: string;
+          sent_at: string | null;
+        };
+        Insert: never;
+        Update: {
+          body?: string | null;
+          status?: "queued" | "sending" | "sent" | "failed" | "skipped";
+          next_attempt_at?: string;
+          provider_uid?: string | null;
+          error?: string | null;
+          updated_at?: string;
+          sent_at?: string | null;
+        };
+        Relationships: [];
+      };
       attendance: {
         Row: {
           id: string;
@@ -352,6 +398,8 @@ export type Database = {
           recorded_by: string | null;
           voided_at: string | null;
           voided_by: string | null;
+          left_at: string | null;
+          left_recorded_by: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -1041,6 +1089,44 @@ export type Database = {
       dashboard_summary: {
         Args: { p_today: string; p_include_fees: boolean };
         Returns: Json;
+      };
+      record_leaving: {
+        Args: { p_session_id: string; p_token: string; p_source: string; p_left_at: string };
+        Returns: Json;
+      };
+      set_left: {
+        Args: { p_session_id: string; p_student_id: string; p_left: boolean };
+        Returns: undefined;
+      };
+      fee_reminder_candidates: {
+        Args: Record<string, never>;
+        Returns: {
+          institute_id: string;
+          student_id: string;
+          course_id: string;
+          course_name: string;
+          monthly_fee_minor: number;
+          tuition_due_day: number;
+          start_date: string;
+          paid_through: string | null;
+        }[];
+      };
+      enqueue_sms_batch: {
+        Args: { p_items: Json };
+        Returns: number;
+      };
+      claim_sms: {
+        Args: { p_limit: number };
+        Returns: {
+          id: string;
+          institute_id: string;
+          kind: "arrival" | "leaving" | "payment" | "fee_due" | "fee_overdue";
+          recipient: string | null;
+          payload: Json;
+          attempts: number;
+          created_at: string;
+          sender_id: string | null;
+        }[];
       };
     };
   };

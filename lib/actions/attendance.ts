@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import type { ActionResult } from "@/lib/action-result";
 import { colomboToday } from "@/lib/dates";
+import { sendSmsSoon } from "@/lib/sms/send";
 import { parseCardPayload } from "@/lib/student-card";
 import { createClient } from "@/lib/supabase/server";
 import { getStaff } from "@/lib/supabase/session";
@@ -97,6 +98,10 @@ export async function recordScan(input: {
     return { ok: false, error: t("That scan could not be saved. Check your connection and try again.") };
   }
   const result = data as Record<string, unknown>;
+  if (result.status === "marked") {
+    // An arrival text may have been queued (supabase/sql/033).
+    sendSmsSoon();
+  }
   return {
     ok: true,
     data: {
@@ -128,6 +133,98 @@ export async function setAttendance(input: {
   if (error) {
     console.error("setAttendance", error.code, error.message);
     return { ok: false, error: t("That change could not be saved. Check your connection and try again.") };
+  }
+  if (input.present) {
+    sendSmsSoon();
+  }
+  return { ok: true, data: undefined };
+}
+
+export type LeaveStatus = "left" | "already_left" | "not_here" | "unknown_card" | "closed";
+
+export type LeaveOutcome = {
+  status: LeaveStatus;
+  studentId: string | null;
+  fullName: string | null;
+  code: string | null;
+};
+
+// One card scanned in Leaving mode. Like recordScan, no refresh: the scan
+// screen updates itself.
+export async function recordLeaving(input: {
+  sessionId: string;
+  scanned: string;
+  source: "scanner" | "camera";
+  scannedAt: string;
+}): Promise<ActionResult<LeaveOutcome>> {
+  const token = parseCardPayload(input.scanned);
+  if (!uuid.test(input.sessionId) || (input.source !== "scanner" && input.source !== "camera")) {
+    return { ok: false, error: t("That scan could not be saved. Check your connection and try again.") };
+  }
+  if (!token) {
+    return { ok: true, data: { status: "unknown_card", studentId: null, fullName: null, code: null } };
+  }
+  const leftAt = Number.isNaN(Date.parse(input.scannedAt)) ? new Date().toISOString() : input.scannedAt;
+
+  const session = await staffClient();
+  if (!session.ok) {
+    return session;
+  }
+  const { data, error } = await session.supabase.rpc("record_leaving", {
+    p_session_id: input.sessionId,
+    p_token: token,
+    p_source: input.source,
+    p_left_at: leftAt,
+  });
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) {
+    console.error("recordLeaving", error?.code, error?.message);
+    return {
+      ok: false,
+      error:
+        error?.code === "PGRST202"
+          ? t("Leaving is not set up yet. Run 033_sms.sql in Supabase, then try again.")
+          : t("That scan could not be saved. Check your connection and try again."),
+    };
+  }
+  const result = data as Record<string, unknown>;
+  if (result.status === "left") {
+    sendSmsSoon();
+  }
+  return {
+    ok: true,
+    data: {
+      status: result.status as LeaveStatus,
+      studentId: typeof result.student_id === "string" ? result.student_id : null,
+      fullName: typeof result.full_name === "string" ? result.full_name : null,
+      code: typeof result.student_code === "string" ? result.student_code : null,
+    },
+  };
+}
+
+// Marking a student as gone home by hand, or taking that back.
+export async function setLeft(input: {
+  sessionId: string;
+  studentId: string;
+  left: boolean;
+}): Promise<ActionResult> {
+  if (!uuid.test(input.sessionId) || !uuid.test(input.studentId) || typeof input.left !== "boolean") {
+    return { ok: false, error: t("That change could not be saved. Check your connection and try again.") };
+  }
+  const session = await staffClient();
+  if (!session.ok) {
+    return session;
+  }
+  const { error } = await session.supabase.rpc("set_left", {
+    p_session_id: input.sessionId,
+    p_student_id: input.studentId,
+    p_left: input.left,
+  });
+  if (error) {
+    console.error("setLeft", error.code, error.message);
+    return { ok: false, error: t("That change could not be saved. Check your connection and try again.") };
+  }
+  if (input.left) {
+    sendSmsSoon();
   }
   return { ok: true, data: undefined };
 }

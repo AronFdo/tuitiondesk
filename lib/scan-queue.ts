@@ -5,6 +5,9 @@ export type QueuedScan = {
   token: string;
   scannedAt: string;
   source: "scanner" | "camera";
+  // Scanned in Leaving mode. Absent for arrivals (and for scans queued
+  // before Leaving mode existed).
+  mode?: "leave";
 };
 
 const MAX_QUEUED = 500;
@@ -28,7 +31,8 @@ export function readQueue(storage: Pick<Storage, "getItem"> | null, sessionId: s
         item !== null &&
         typeof item.token === "string" &&
         typeof item.scannedAt === "string" &&
-        (item.source === "scanner" || item.source === "camera"),
+        (item.source === "scanner" || item.source === "camera") &&
+        (item.mode === undefined || item.mode === "leave"),
     );
   } catch {
     return [];
@@ -55,10 +59,10 @@ export function writeQueue(
   }
 }
 
-// One entry per card: scanning the same card twice offline is one arrival,
-// at the first time it was scanned.
+// One entry per card and direction: scanning the same card twice offline is
+// one arrival (or one leaving), at the first time it was scanned.
 export function addToQueue(queue: QueuedScan[], scan: QueuedScan): QueuedScan[] {
-  if (queue.some((item) => item.token === scan.token)) {
+  if (queue.some((item) => item.token === scan.token && item.mode === scan.mode)) {
     return queue;
   }
   return [...queue, scan].slice(-MAX_QUEUED);

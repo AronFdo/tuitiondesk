@@ -6,12 +6,13 @@ import { SessionSummary } from "@/components/attendance/session-summary";
 import { loadSessionPage } from "@/lib/attendance";
 import { colomboToday } from "@/lib/dates";
 import { t } from "@/lib/t";
+import { DetailSkeleton } from "@/components/ui/skeleton";
 
 type Params = Promise<{ sessionId: string }>;
 
 export default function AttendanceSessionPage({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<DetailSkeleton avatar={false} />}>
       <Session params={params} />
     </Suspense>
   );

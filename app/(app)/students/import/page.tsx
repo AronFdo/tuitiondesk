@@ -8,10 +8,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getStaff } from "@/lib/supabase/session";
 import { t } from "@/lib/t";
 import { can } from "@/lib/permissions";
+import { FormSkeleton } from "@/components/ui/skeleton";
 
 export default function ImportStudentsPage() {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<FormSkeleton fields={2} />}>
       <ImportScreen />
     </Suspense>
   );

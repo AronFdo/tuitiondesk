@@ -4,6 +4,7 @@ import { formatDate, formatMonth } from "@/lib/dates";
 import { loadFamilyFees } from "@/lib/family";
 import { formatLkr } from "@/lib/money";
 import { t } from "@/lib/t";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 
 export default function FamilyFeesPage({
   params,
@@ -11,7 +12,7 @@ export default function FamilyFeesPage({
   params: Promise<{ childId: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<RowsSkeleton rows={5} />}>
       <Fees params={params} />
     </Suspense>
   );

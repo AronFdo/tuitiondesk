@@ -1038,6 +1038,10 @@ export type Database = {
           tuition_due_day: number | null;
         }[];
       };
+      dashboard_summary: {
+        Args: { p_today: string; p_include_fees: boolean };
+        Returns: Json;
+      };
     };
   };
 };

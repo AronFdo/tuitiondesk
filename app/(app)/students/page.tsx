@@ -4,12 +4,13 @@ import { redirect } from "next/navigation";
 import { StudentManager } from "@/components/courses/student-manager";
 import { loadStudentsPage } from "@/lib/students";
 import { t } from "@/lib/t";
+import { ListSkeleton } from "@/components/ui/skeleton";
 
 type SearchParams = Promise<{ show?: string }>;
 
 export default function StudentsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<ListSkeleton />}>
       <StudentList searchParams={searchParams} />
     </Suspense>
   );

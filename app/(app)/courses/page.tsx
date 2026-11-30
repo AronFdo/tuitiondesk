@@ -4,10 +4,11 @@ import { CourseManager } from "@/components/courses/course-manager";
 import { loadCoursesPage } from "@/lib/class-courses";
 import { t } from "@/lib/t";
 import { can } from "@/lib/permissions";
+import { ListSkeleton } from "@/components/ui/skeleton";
 
 export default function CoursesPage() {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<ListSkeleton avatar={false} />}>
       <CourseList />
     </Suspense>
   );

@@ -18,6 +18,7 @@ import { formatReceiptNo } from "@/lib/receipt-format";
 import { learningModeLabel, mediumLabel } from "@/lib/student-fields";
 import { loadStudentFees, loadStudentProfile, type StudentProfile } from "@/lib/student-profile";
 import { t } from "@/lib/t";
+import { DetailSkeleton, RowsSkeleton } from "@/components/ui/skeleton";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -39,7 +40,7 @@ export default function StudentPage({
   searchParams: SearchParams;
 }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<DetailSkeleton />}>
       <Profile params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -177,7 +178,7 @@ async function Profile({ params, searchParams }: { params: Params; searchParams:
         </nav>
       ) : null}
 
-      <Suspense key={active} fallback={<p className="text-slate">{t("Loading…")}</p>}>
+      <Suspense key={active} fallback={<RowsSkeleton rows={5} />}>
         {active === "overview" ? <Overview profile={profile} /> : null}
         {active === "attendance" ? <Attendance studentId={student.id} /> : null}
         {active === "fees" ? <Fees profile={profile} /> : null}

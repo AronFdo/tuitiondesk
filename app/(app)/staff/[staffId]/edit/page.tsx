@@ -5,12 +5,13 @@ import { StaffForm } from "@/components/staff/staff-form";
 import { loadStaffMember } from "@/lib/staff";
 import { t } from "@/lib/t";
 import { staffInput } from "@/lib/validation/staff";
+import { FormSkeleton } from "@/components/ui/skeleton";
 
 type Params = Promise<{ staffId: string }>;
 
 export default function EditStaffPage({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<FormSkeleton />}>
       <EditStaff params={params} />
     </Suspense>
   );

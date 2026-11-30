@@ -5,7 +5,7 @@ import { STUDENT_COLUMNS, type StudentRow } from "@/lib/student-fields";
 import { siteOrigin } from "@/lib/site";
 import { cardPayload } from "@/lib/student-card";
 import { loadStudentFacts, type LastTuition, type NextDue } from "@/lib/student-context";
-import { signedPhotoUrls } from "@/lib/student-photos";
+import { photoUrls } from "@/lib/media";
 import { qrSvg } from "@/lib/qr-svg";
 import { createClient } from "@/lib/supabase/server";
 import { getStaff } from "@/lib/supabase/session";
@@ -111,9 +111,9 @@ export async function loadStudentProfile(studentId: string): Promise<
   const enrollments = enrollmentsResult.data ?? [];
   const everCourseIds = [...new Set(enrollments.map((row) => row.course_id))];
 
-  const [facts, photos, cardSvg, namesResult] = await Promise.all([
+  const photos = photoUrls([student.photo_path]);
+  const [facts, cardSvg, namesResult] = await Promise.all([
     loadStudentFacts(supabase, instituteId, [student.id], canViewFees),
-    signedPhotoUrls(supabase, [student.photo_path]),
     siteOrigin().then((origin) => qrSvg(cardPayload(student.qr_token, origin))),
     // Archived courses too, so old courses keep their names.
     everCourseIds.length === 0

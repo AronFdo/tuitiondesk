@@ -10,7 +10,7 @@ import { can } from "@/lib/permissions";
 import { loadStudentFacts, type LastTuition, type NextDue } from "@/lib/student-context";
 import { createClient } from "@/lib/supabase/server";
 import { getStaff, type StaffContext } from "@/lib/supabase/session";
-import { signedPhotoUrls } from "@/lib/student-photos";
+import { photoUrls } from "@/lib/media";
 import type { CourseInput } from "@/lib/validation/course";
 
 export type CourseStudent = {
@@ -146,18 +146,13 @@ export async function loadCourse(courseId: string): Promise<
   const starts = new Map(
     (enrollmentResult.data ?? []).map((row) => [row.student_id, row.start_date]),
   );
-  const [facts, photos] = await Promise.all([
-    loadStudentFacts(
-      supabase,
-      staff.institute.id,
-      (studentsResult.data ?? []).map((student) => student.id),
-      canViewFees,
-    ),
-    signedPhotoUrls(
-      supabase,
-      (studentsResult.data ?? []).map((student) => student.photo_path),
-    ),
-  ]);
+  const photos = photoUrls((studentsResult.data ?? []).map((student) => student.photo_path));
+  const facts = await loadStudentFacts(
+    supabase,
+    staff.institute.id,
+    (studentsResult.data ?? []).map((student) => student.id),
+    canViewFees,
+  );
   if (!facts.ok) {
     return { status: "error", missing: facts.missing };
   }

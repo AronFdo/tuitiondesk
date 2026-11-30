@@ -5,6 +5,7 @@ import { NoticeList } from "@/components/family/notice-list";
 import { ReminderList } from "@/components/family/reminder-list";
 import { loadFamilyHome } from "@/lib/family";
 import { t } from "@/lib/t";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 
 export default function FamilyHomePage({
   params,
@@ -12,7 +13,7 @@ export default function FamilyHomePage({
   params: Promise<{ childId: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<RowsSkeleton rows={5} />}>
       <Home params={params} />
     </Suspense>
   );

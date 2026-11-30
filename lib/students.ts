@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getStaff } from "@/lib/supabase/session";
-import { signedPhotoUrls } from "@/lib/student-photos";
+import { photoUrls } from "@/lib/media";
 import { loadStudentFacts, type LastTuition, type NextDue } from "@/lib/student-context";
 import { can } from "@/lib/permissions";
 
@@ -55,18 +55,13 @@ export async function loadStudentsPage({ left = false }: { left?: boolean } = {}
   }
 
   const students = studentsResult.data ?? [];
-  const [facts, photos] = await Promise.all([
-    loadStudentFacts(
-      supabase,
-      staff.institute.id,
-      students.map((student) => student.id),
-      can(staff, "fees.view"),
-    ),
-    signedPhotoUrls(
-      supabase,
-      students.map((student) => student.photo_path),
-    ),
-  ]);
+  const photos = photoUrls(students.map((student) => student.photo_path));
+  const facts = await loadStudentFacts(
+    supabase,
+    staff.institute.id,
+    students.map((student) => student.id),
+    can(staff, "fees.view"),
+  );
   if (!facts.ok) {
     return { status: "error", missing: facts.missing };
   }

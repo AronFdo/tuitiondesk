@@ -8,10 +8,11 @@ import { formatMonth } from "@/lib/dates";
 import { formatLkr } from "@/lib/money";
 import { t } from "@/lib/t";
 import { can } from "@/lib/permissions";
+import { DashboardSkeleton } from "@/components/ui/skeleton";
 
 export default function DashboardPage() {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<DashboardSkeleton />}>
       <Dashboard />
     </Suspense>
   );
@@ -36,7 +37,7 @@ async function Dashboard() {
       {page.status === "missing" ? (
         <p className="max-w-md text-slate">
           {t(
-            "Courses are not set up yet. Run the courses SQL in Supabase, then refresh.",
+            "The overview is not up to date. Run the SQL files in supabase/sql up to 032_dashboard_summary.sql in Supabase, then refresh.",
           )}
         </p>
       ) : null}

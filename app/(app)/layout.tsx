@@ -1,17 +1,17 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AppShell, type ShellNavItem } from "@/components/app/app-shell";
-import { signedLogoUrl } from "@/lib/institute-logo";
+import { logoUrl as instituteLogoUrl } from "@/lib/media";
 import { can } from "@/lib/permissions";
-import { createClient } from "@/lib/supabase/server";
-import { getParent, getStaff } from "@/lib/supabase/session";
+import { getParent, getSessionUserId, getStaff } from "@/lib/supabase/session";
 import { t } from "@/lib/t";
+import { ListSkeleton, ShellSkeleton } from "@/components/ui/skeleton";
 
 export default function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <Suspense fallback={<p className="p-4 text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<ShellSkeleton><ListSkeleton /></ShellSkeleton>}>
       <StaffFrame>{children}</StaffFrame>
     </Suspense>
   );
@@ -27,14 +27,10 @@ async function StaffFrame({
       redirect("/family");
     }
     // Signed in but in no class: sign-in would send them straight back.
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    redirect(user ? "/no-access" : "/sign-in");
+    redirect((await getSessionUserId()) ? "/no-access" : "/sign-in");
   }
 
-  const logoUrl = await signedLogoUrl(staff.institute.logo_path);
+  const logoUrl = instituteLogoUrl(staff.institute);
   const canViewFees = can(staff, "fees.view");
   const payments: ShellNavItem[] = canViewFees
     ? [{ href: "/payments", label: t("Payments"), icon: "payments" }]

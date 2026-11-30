@@ -7,13 +7,14 @@ import { formatDate } from "@/lib/dates";
 import { loadStaffMember, loginLabel } from "@/lib/staff";
 import { loginResultText } from "@/lib/staff-login";
 import { t } from "@/lib/t";
+import { DetailSkeleton } from "@/components/ui/skeleton";
 
 type Params = Promise<{ staffId: string }>;
 type SearchParams = Promise<{ login?: string }>;
 
 export default function StaffMemberPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<DetailSkeleton />}>
       <StaffMember params={params} searchParams={searchParams} />
     </Suspense>
   );

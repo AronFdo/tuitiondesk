@@ -1,7 +1,7 @@
 import { studentAttendance, type CourseAttendance } from "@/lib/attendance-stats";
 import { colomboToday } from "@/lib/dates";
 import { loadStudentFacts } from "@/lib/student-context";
-import { signedPhotoUrls } from "@/lib/student-photos";
+import { photoUrls } from "@/lib/media";
 import { createClient } from "@/lib/supabase/server";
 import { getStaff, type StaffContext } from "@/lib/supabase/session";
 import { can } from "@/lib/permissions";
@@ -200,13 +200,10 @@ export async function loadSessionPage(sessionId: string): Promise<
   const students = studentsResult.data ?? [];
 
   const canViewFees = can(staff, "fees.view");
-  const [photos, facts] = await Promise.all([
-    // A class can run for hours on one screen.
-    signedPhotoUrls(supabase, students.map((student) => student.photo_path), 60 * 60 * 4),
-    canViewFees
-      ? loadStudentFacts(supabase, instituteId, students.map((student) => student.id), true)
-      : Promise.resolve(null),
-  ]);
+  const photos = photoUrls(students.map((student) => student.photo_path));
+  const facts = canViewFees
+    ? await loadStudentFacts(supabase, instituteId, students.map((student) => student.id), true)
+    : null;
   const today = colomboToday();
 
   return {

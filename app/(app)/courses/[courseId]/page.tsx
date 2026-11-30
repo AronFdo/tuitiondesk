@@ -10,6 +10,7 @@ import { formatDueDay } from "@/lib/dates";
 import { formatLkr } from "@/lib/money";
 import { t } from "@/lib/t";
 import { can } from "@/lib/permissions";
+import { DetailSkeleton } from "@/components/ui/skeleton";
 
 export default function CoursePage({
   params,
@@ -17,7 +18,7 @@ export default function CoursePage({
   params: Promise<{ courseId: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<DetailSkeleton avatar={false} />}>
       <CourseDetail params={params} />
     </Suspense>
   );

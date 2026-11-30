@@ -2,14 +2,14 @@ import { Suspense } from "react";
 import { FamilyProblem } from "@/components/family/family-problem";
 import { PortalShell } from "@/components/family/portal-shell";
 import { loadFamilyFrame } from "@/lib/family";
-import { t } from "@/lib/t";
+import { DetailSkeleton } from "@/components/ui/skeleton";
 
 export default function ChildLayout({
   children,
   params,
 }: Readonly<{ children: React.ReactNode; params: Promise<{ childId: string }> }>) {
   return (
-    <Suspense fallback={<p className="p-4 text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<div className="p-4"><DetailSkeleton /></div>}>
       <Frame params={params}>{children}</Frame>
     </Suspense>
   );

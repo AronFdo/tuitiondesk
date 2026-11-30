@@ -5,10 +5,11 @@ import { StartAttendance } from "@/components/attendance/start-attendance";
 import { loadAttendanceHome, type SessionSummary } from "@/lib/attendance";
 import { formatDate } from "@/lib/dates";
 import { t } from "@/lib/t";
+import { ListSkeleton } from "@/components/ui/skeleton";
 
 export default function AttendancePage() {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<ListSkeleton avatar={false} rows={5} />}>
       <AttendanceHome />
     </Suspense>
   );

@@ -5,10 +5,11 @@ import { StaffForm } from "@/components/staff/staff-form";
 import { can } from "@/lib/permissions";
 import { getStaff } from "@/lib/supabase/session";
 import { t } from "@/lib/t";
+import { FormSkeleton } from "@/components/ui/skeleton";
 
 export default function NewStaffPage() {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<FormSkeleton />}>
       <NewStaff />
     </Suspense>
   );

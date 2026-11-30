@@ -1,4 +1,4 @@
-import { signedLogoUrl } from "@/lib/institute-logo";
+import { logoUrl } from "@/lib/media";
 import { paperWidth, type PaperWidth } from "@/lib/receipt-format";
 import { createClient } from "@/lib/supabase/server";
 import { getStaff } from "@/lib/supabase/session";
@@ -78,7 +78,7 @@ export async function loadReceipt(receiptId: string): Promise<
     return { status: "not-found" };
   }
 
-  const [paymentResult, studentResult, issuerResult, logoUrl] = await Promise.all([
+  const [paymentResult, studentResult, issuerResult] = await Promise.all([
     supabase
       .from("tuition_payments")
       .select("course_id, amount_minor, paid_on, period_month")
@@ -92,7 +92,6 @@ export async function loadReceipt(receiptId: string): Promise<
     receipt.issued_by
       ? supabase.from("profiles").select("full_name").eq("id", receipt.issued_by).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    signedLogoUrl(staff.institute.logo_path),
   ]);
   if (paymentResult.error || studentResult.error || !paymentResult.data || !studentResult.data) {
     return { status: "error", missing: false };
@@ -128,7 +127,7 @@ export async function loadReceipt(receiptId: string): Promise<
         name: staff.institute.name,
         address: staff.institute.address,
         phone: staff.institute.phone,
-        logoUrl,
+        logoUrl: logoUrl(staff.institute),
         paper: paperWidth(settingsResult.data?.receipt_paper_mm),
         footer: settingsResult.data?.receipt_footer?.trim() || null,
       },

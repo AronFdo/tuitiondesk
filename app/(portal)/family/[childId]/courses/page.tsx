@@ -4,6 +4,7 @@ import { FamilyProblem } from "@/components/family/family-problem";
 import { NoticeList } from "@/components/family/notice-list";
 import { loadFamilyCourses } from "@/lib/family";
 import { t } from "@/lib/t";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 
 export default function FamilyCoursesPage({
   params,
@@ -11,7 +12,7 @@ export default function FamilyCoursesPage({
   params: Promise<{ childId: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<RowsSkeleton rows={5} />}>
       <Courses params={params} />
     </Suspense>
   );

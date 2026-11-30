@@ -48,9 +48,11 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims refreshes an expired session (writing the new cookies through
+  // setAll) and verifies the token locally, so most requests skip the Auth
+  // server round trip that getUser makes.
+  const { data: claims } = await supabase.auth.getClaims();
+  const user = claims?.claims.sub ? claims.claims : null;
 
   // Server actions arrive as POSTs to the page they are used on. Redirecting
   // one hands the client an HTML page instead of an action response ("An

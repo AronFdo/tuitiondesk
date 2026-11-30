@@ -4,10 +4,11 @@ import { FamilyProblem } from "@/components/family/family-problem";
 import { signOut } from "@/lib/actions/auth";
 import { loadFamilyFrame } from "@/lib/family";
 import { t } from "@/lib/t";
+import { ListSkeleton } from "@/components/ui/skeleton";
 
 export default function FamilyPage() {
   return (
-    <Suspense fallback={<p className="p-4 text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<div className="p-4"><ListSkeleton rows={3} /></div>}>
       <FamilyStart />
     </Suspense>
   );

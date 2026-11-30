@@ -4,12 +4,13 @@ import { TuitionPanel } from "@/components/payments/tuition-panel";
 import { colomboToday } from "@/lib/dates";
 import { loadPaymentsPage } from "@/lib/payments";
 import { t } from "@/lib/t";
+import { ListSkeleton } from "@/components/ui/skeleton";
 
 type SearchParams = Promise<{ student?: string }>;
 
 export default function PaymentsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<ListSkeleton />}>
       <PaymentScreen searchParams={searchParams} />
     </Suspense>
   );

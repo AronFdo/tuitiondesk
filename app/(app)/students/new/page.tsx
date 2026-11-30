@@ -6,12 +6,13 @@ import { createClient } from "@/lib/supabase/server";
 import { getStaff } from "@/lib/supabase/session";
 import { t } from "@/lib/t";
 import { can } from "@/lib/permissions";
+import { FormSkeleton } from "@/components/ui/skeleton";
 
 type SearchParams = Promise<{ course?: string }>;
 
 export default function NewStudentPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<FormSkeleton fields={8} />}>
       <NewStudent searchParams={searchParams} />
     </Suspense>
   );

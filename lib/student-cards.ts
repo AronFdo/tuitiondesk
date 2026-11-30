@@ -1,8 +1,7 @@
-import { signedLogoUrl } from "@/lib/institute-logo";
+import { logoUrl as instituteLogoUrl, photoUrls } from "@/lib/media";
 import { qrSvg } from "@/lib/qr-svg";
 import { siteOrigin } from "@/lib/site";
 import { cardPayload } from "@/lib/student-card";
-import { signedPhotoUrls } from "@/lib/student-photos";
 import { createClient } from "@/lib/supabase/server";
 import { getStaff } from "@/lib/supabase/session";
 
@@ -106,14 +105,10 @@ export async function loadCards(filter: { student?: string; course?: string }): 
     }
   }
 
-  const [logoUrl, photos, svgs] = await Promise.all([
-    signedLogoUrl(staff.institute.logo_path),
-    // Long enough to print a big batch.
-    signedPhotoUrls(supabase, rows.map((row) => row.photo_path), 60 * 60),
-    siteOrigin().then((origin) =>
-      Promise.all(rows.map((row) => qrSvg(cardPayload(row.qr_token, origin)))),
-    ),
-  ]);
+  const logoUrl = instituteLogoUrl(staff.institute);
+  const photos = photoUrls(rows.map((row) => row.photo_path));
+  const origin = await siteOrigin();
+  const svgs = await Promise.all(rows.map((row) => qrSvg(cardPayload(row.qr_token, origin))));
 
   return {
     status: "ready",

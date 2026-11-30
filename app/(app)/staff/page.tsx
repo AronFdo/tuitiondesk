@@ -4,12 +4,13 @@ import { redirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { loadStaffList, loginLabel } from "@/lib/staff";
 import { t } from "@/lib/t";
+import { ListSkeleton } from "@/components/ui/skeleton";
 
 type SearchParams = Promise<{ show?: string }>;
 
 export default function StaffPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<p className="text-slate">{t("Loading…")}</p>}>
+    <Suspense fallback={<ListSkeleton />}>
       <StaffList searchParams={searchParams} />
     </Suspense>
   );

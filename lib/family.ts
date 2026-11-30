@@ -8,7 +8,7 @@ import {
   type ReminderCourse,
   type TuitionOwed,
 } from "@/lib/family-reminders";
-import { signedLogoUrl } from "@/lib/institute-logo";
+import { logoUrl } from "@/lib/media";
 import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { getParent, getStaff, type ParentContext } from "@/lib/supabase/session";
@@ -139,17 +139,14 @@ export async function loadFamilyFrame(): Promise<Failure | ({ status: "ready" } 
     return found.failure;
   }
   const supabase = await createClient();
-  const [children, logoUrl] = await Promise.all([
-    linkedChildren(supabase, found.parent),
-    signedLogoUrl(found.parent.institute.logo_path),
-  ]);
+  const children = await linkedChildren(supabase, found.parent);
   if (!children.ok) {
     return children.failure;
   }
   return {
     status: "ready",
     instituteName: found.parent.institute.name,
-    logoUrl,
+    logoUrl: logoUrl(found.parent.institute),
     children: children.children,
   };
 }

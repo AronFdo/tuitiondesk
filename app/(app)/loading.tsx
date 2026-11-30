@@ -1,5 +1,5 @@
-import { t } from "@/lib/t";
+import { ListSkeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
-  return <p className="text-slate">{t("Loading…")}</p>;
+  return <ListSkeleton />;
 }

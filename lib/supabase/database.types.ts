@@ -32,6 +32,7 @@ export type Database = {
           sms_leaving: boolean;
           sms_payment: boolean;
           sms_fee_reminders: boolean;
+          student_code_prefix: string;
           created_at: string;
           updated_at: string;
         };
@@ -51,6 +52,7 @@ export type Database = {
           sms_leaving?: boolean;
           sms_payment?: boolean;
           sms_fee_reminders?: boolean;
+          student_code_prefix?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -70,6 +72,7 @@ export type Database = {
           sms_leaving?: boolean;
           sms_payment?: boolean;
           sms_fee_reminders?: boolean;
+          student_code_prefix?: string;
           created_at?: string;
           updated_at?: string;
         };

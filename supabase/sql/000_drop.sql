@@ -63,6 +63,8 @@ drop function if exists public.keep_student_code();
 drop function if exists public.next_institute_counter(uuid, text);
 drop function if exists public.new_qr_token();
 drop function if exists public.format_student_code(bigint);
+drop function if exists public.format_student_code(text, bigint);
+drop function if exists public.apply_student_code_prefix(uuid);
 
 delete from storage.objects
 where bucket_id in ('institute-logos', 'course-files', 'student-documents', 'student-photos');

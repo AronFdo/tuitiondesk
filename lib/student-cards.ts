@@ -79,7 +79,7 @@ export async function loadCards(filter: { student?: string; course?: string }): 
         .select(columns)
         .in("id", ids)
         .eq("status", "active")
-        .order("full_name");
+        .order("student_code");
       if (error) {
         return { status: "error" };
       }
@@ -92,7 +92,7 @@ export async function loadCards(filter: { student?: string; course?: string }): 
         .select(columns)
         .eq("institute_id", instituteId)
         .eq("status", "active")
-        .order("full_name")
+        .order("student_code")
         .order("id")
         .range(from, from + PAGE - 1);
       if (error) {

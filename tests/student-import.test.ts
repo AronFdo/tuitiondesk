@@ -91,8 +91,8 @@ describe("readStudentSheet", () => {
       courseIds: ["c1"],
     });
     expect(sheet.rows[1].courseIds).toEqual(["c1", "c2"]);
-    // A blank start date means today.
-    expect(sheet.rows[1].student.startDate).toBe(today);
+    // A blank start date stays blank.
+    expect(sheet.rows[1].student.startDate).toBe("");
   });
 
   it("refuses the template's example rows so they are never imported", () => {

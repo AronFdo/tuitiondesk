@@ -77,11 +77,12 @@ export const studentSchema = z.object({
     .refine((value) => value >= "1900-01-01" && value <= colomboToday(), "That date of birth is not right."),
   // When they started at the institute. Fees still run from each course's own
   // start, so a date in the past never creates arrears.
+  // Optional: blank when nobody knows.
   startDate: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the start date.")
-    .refine((value) => value >= "1900-01-01", "That start date is not right."),
+    .refine((value) => value === "" || /^\d{4}-\d{2}-\d{2}$/.test(value), "Enter the start date as a date.")
+    .refine((value) => value === "" || value >= "1900-01-01", "That start date is not right."),
   // "" is what the form sends before a choice is made.
   gender: z.enum(["", "female", "male"]).refine((value) => value !== "", "Choose the gender."),
   nic: z
@@ -198,8 +199,7 @@ export function studentColumns(values: StudentValues) {
   const columns = Object.fromEntries(
     Object.entries(record).map(([key, value]) => [key, value === "" ? null : value]),
   ) as { [K in keyof StudentRecord]: StudentRecord[K] extends string ? string | null : StudentRecord[K] };
-  // Required by the schema, and never null in the database.
-  return { ...columns, start_date: record.start_date };
+  return columns;
 }
 
 // A stored student, back into the form's shape.

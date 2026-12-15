@@ -48,7 +48,7 @@ export async function loadStudentsPage({ left = false }: { left?: boolean } = {}
     )
     .eq("institute_id", staff.institute.id)
     .eq("status", left ? "left" : "active")
-    .order("full_name");
+    .order("student_code");
 
   if (studentsResult.error) {
     return { status: "error", missing: missingTable(studentsResult.error) };

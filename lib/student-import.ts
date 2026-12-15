@@ -465,10 +465,10 @@ export function readStudentSheet(
       errors.push(`"${rawDate}" is not a date of birth. Use 18/04/2012.`);
     }
 
-    // Blank means they start today.
+    // Optional: blank stays blank.
     const rawStart = cell("startDate").trim();
-    const startDate = rawStart ? parseDate(rawStart) : options.today;
-    if (!startDate) {
+    const startDate = rawStart ? parseDate(rawStart) : "";
+    if (rawStart && !startDate) {
       errors.push(`"${rawStart}" is not a start date. Use 18/04/2025.`);
     }
 

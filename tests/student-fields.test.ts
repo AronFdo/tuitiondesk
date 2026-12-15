@@ -35,8 +35,10 @@ describe("studentSchema", () => {
     );
   });
 
-  it("needs a start date, which may be in the future", () => {
-    expect(studentSchema.safeParse({ ...base, startDate: "" }).error?.issues[0]?.message).toBe("Enter the start date.");
+  it("takes an optional start date, which may be in the future", () => {
+    expect(studentSchema.safeParse({ ...base, startDate: "" }).success).toBe(true);
+    expect(studentColumns(studentSchema.parse({ ...base, startDate: "" })).start_date).toBeNull();
+    expect(studentSchema.safeParse({ ...base, startDate: "soon" }).success).toBe(false);
     expect(studentSchema.safeParse({ ...base, startDate: "1899-12-31" }).success).toBe(false);
     expect(studentSchema.safeParse({ ...base, startDate: "2999-01-01" }).success).toBe(true);
     expect(studentRecord(studentSchema.parse(base)).start_date).toBe("2025-01-06");

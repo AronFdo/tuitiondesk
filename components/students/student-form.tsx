@@ -52,7 +52,7 @@ export function StudentForm({
     : [];
   const saving = useRef(false);
   const form = useForm<StudentInput>({
-    defaultValues: defaults ?? { ...emptyStudent, startDate: colomboToday() },
+    defaultValues: defaults ?? emptyStudent,
   });
   const {
     formState: { errors },
@@ -116,7 +116,6 @@ export function StudentForm({
           label={t("Start date")}
           hint={t("When they started at the institute.")}
           type="date"
-          required
           {...form.register("startDate")} {...meta("startDate")}
         />
         <SelectField label={t("Gender")} required {...form.register("gender")} {...meta("gender")}>

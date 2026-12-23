@@ -63,7 +63,7 @@ export function StartAttendance({ courses, today }: { courses: RunnableCourse[];
         />
       </div>
       <Button type="submit" className="h-11 px-5" disabled={pending}>
-        {pending ? t("Starting…") : t("Start attendance")}
+        {pending ? t("Opening…") : t("Open register")}
       </Button>
       {error ? <p role="alert" className="text-sm text-destructive md:self-center">{error}</p> : null}
     </form>

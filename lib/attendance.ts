@@ -226,6 +226,152 @@ export async function loadSessionPage(sessionId: string): Promise<
   };
 }
 
+export type DeskClass = {
+  id: string;
+  name: string;
+  scheduleText: string | null;
+  enrolled: number;
+};
+
+export type DeskSession = { id: string; courseId: string; open: boolean };
+
+export type DeskMark = SessionMark & { sessionId: string; courseId: string };
+
+export type DeskStudent = RosterStudent & { courseIds: string[] };
+
+// Today at the attendance desk: every class this person runs, today's
+// sessions and marks, and the students who can be marked.
+export type DeskPage = {
+  today: string;
+  classes: DeskClass[];
+  sessions: DeskSession[];
+  students: DeskStudent[];
+  marks: DeskMark[];
+};
+
+const FACTS_CHUNK = 150;
+
+export async function loadDesk(): Promise<
+  | { status: "signed-out" }
+  | { status: "error"; missing: boolean }
+  | { status: "ready"; desk: DeskPage }
+> {
+  const staff = await getStaff();
+  if (!staff) {
+    return { status: "signed-out" };
+  }
+  const supabase = await createClient();
+  const instituteId = staff.institute.id;
+  const today = colomboToday();
+
+  const coursesResult = await runnableCourses(staff);
+  if (coursesResult.error) {
+    return { status: "error", missing: missingTable(coursesResult.error) };
+  }
+  const courses = coursesResult.data ?? [];
+  const courseIds = courses.map((course) => course.id);
+  if (courseIds.length === 0) {
+    return { status: "ready", desk: { today, classes: [], sessions: [], students: [], marks: [] } };
+  }
+
+  const [enrolmentsResult, sessionsResult, studentsResult] = await Promise.all([
+    supabase
+      .from("enrollments")
+      .select("student_id, course_id")
+      .in("course_id", courseIds)
+      .is("end_date", null)
+      .limit(10000),
+    supabase
+      .from("class_sessions")
+      .select("id, course_id, closed_at")
+      .eq("institute_id", instituteId)
+      .eq("held_on", today)
+      .in("course_id", courseIds),
+    supabase
+      .from("students")
+      .select("id, full_name, student_code, photo_path, guardian_name, guardian_phone")
+      .eq("institute_id", instituteId)
+      .eq("status", "active")
+      .order("full_name")
+      .limit(10000),
+  ]);
+  const firstError = enrolmentsResult.error ?? sessionsResult.error ?? studentsResult.error;
+  if (firstError) {
+    return { status: "error", missing: missingTable(firstError) };
+  }
+
+  const coursesOf = new Map<string, string[]>();
+  for (const row of enrolmentsResult.data ?? []) {
+    coursesOf.set(row.student_id, [...(coursesOf.get(row.student_id) ?? []), row.course_id]);
+  }
+  const students = (studentsResult.data ?? []).filter((student) => coursesOf.has(student.id));
+  const enrolled = countBy(students.flatMap((student) => coursesOf.get(student.id) ?? []));
+
+  const sessions = (sessionsResult.data ?? []).map((row) => ({
+    id: row.id,
+    courseId: row.course_id,
+    open: row.closed_at === null,
+  }));
+  const marksResult = await Promise.all(sessions.map((session) => sessionMarks(supabase, session.id)));
+  const marksError = marksResult.find((result) => result.error)?.error;
+  if (marksError) {
+    return { status: "error", missing: missingTable(marksError) };
+  }
+
+  const canViewFees = can(staff, "fees.view");
+  const overdue = new Set<string>();
+  if (canViewFees) {
+    const ids = students.map((student) => student.id);
+    const chunks: string[][] = [];
+    for (let start = 0; start < ids.length; start += FACTS_CHUNK) {
+      chunks.push(ids.slice(start, start + FACTS_CHUNK));
+    }
+    const facts = await Promise.all(chunks.map((chunk) => loadStudentFacts(supabase, instituteId, chunk, true)));
+    for (const result of facts) {
+      if (!result.ok) {
+        continue;
+      }
+      for (const [id, fact] of result.byStudent) {
+        if (fact.nextDue && fact.nextDue.date < today) {
+          overdue.add(id);
+        }
+      }
+    }
+  }
+  const photos = photoUrls(students.map((student) => student.photo_path));
+
+  return {
+    status: "ready",
+    desk: {
+      today,
+      classes: courses.map((course) => ({
+        id: course.id,
+        name: course.name,
+        scheduleText: course.schedule_text,
+        enrolled: enrolled.get(course.id) ?? 0,
+      })),
+      sessions,
+      students: students.map((student) => ({
+        id: student.id,
+        fullName: student.full_name,
+        code: student.student_code,
+        photoUrl: student.photo_path ? (photos.get(student.photo_path) ?? null) : null,
+        guardianName: student.guardian_name,
+        guardianPhone: student.guardian_phone,
+        feesOverdue: overdue.has(student.id),
+        courseIds: coursesOf.get(student.id) ?? [],
+      })),
+      marks: sessions.flatMap((session, index) =>
+        (marksResult[index].data ?? []).map((mark) => ({
+          ...mark,
+          sessionId: session.id,
+          courseId: session.courseId,
+        })),
+      ),
+    },
+  };
+}
+
 // The attendance tab on a student's page.
 export async function loadStudentAttendance(studentId: string): Promise<
   | { status: "error"; missing: boolean }

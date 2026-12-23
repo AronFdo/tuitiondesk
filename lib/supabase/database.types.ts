@@ -1101,6 +1101,20 @@ export type Database = {
         Args: { p_session_id: string; p_student_id: string; p_left: boolean };
         Returns: undefined;
       };
+      desk_scan: {
+        Args: {
+          p_token: string | null;
+          p_student_id: string | null;
+          p_source: string;
+          p_scanned_at: string;
+          p_course_id?: string | null;
+        };
+        Returns: Json;
+      };
+      desk_leave: {
+        Args: { p_token: string; p_source: string; p_left_at: string };
+        Returns: Json;
+      };
       fee_reminder_candidates: {
         Args: Record<string, never>;
         Returns: {

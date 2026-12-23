@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { ScanScreen } from "@/components/attendance/scan-screen";
+import { ClassRegister } from "@/components/attendance/class-register";
 import { SessionSummary } from "@/components/attendance/session-summary";
 import { loadSessionPage } from "@/lib/attendance";
 import { colomboToday } from "@/lib/dates";
@@ -53,7 +53,7 @@ async function Session({ params }: { params: Params }) {
     <div className="flex flex-col gap-4">
       {back}
       {result.page.session.open ? (
-        <ScanScreen key={result.page.session.id} page={result.page} />
+        <ClassRegister key={result.page.session.id} page={result.page} today={colomboToday()} />
       ) : (
         <SessionSummary page={result.page} today={colomboToday()} />
       )}
